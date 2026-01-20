@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>TypeMaster Pro - 10 Finger & 99 Min</title>
+    <style>
+        :root {
+            --dark: #1e272e; --accent: #00d8d6; --bg: #f1f2f6;
+            --f1: #ff5e57; --f2: #ffdd59; --f3: #48c774; --f4: #2d3436; --f5: #0984e3;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--dark); color: white; margin: 0; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .app { width: 96vw; height: 94vh; background: var(--bg); color: #2f3542; border-radius: 15px; display: flex; flex-direction: column; position: relative; }
+
+        .header { background: #2f3542; color: white; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; border-radius: 15px 15px 0 0; }
+        .tab-btn { padding: 8px 20px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; background: #57606f; color: white; margin-right: 5px; }
+        .tab-btn.active { background: var(--accent); color: #1e272e; }
+
+        .settings { padding: 10px; background: #dfe4ea; display: flex; gap: 15px; justify-content: center; align-items: center; font-size: 0.9rem; border-bottom: 2px solid #ccc; }
+        .settings input { padding: 5px; border-radius: 4px; border: 1px solid #999; width: 50px; text-align: center; font-weight: bold; }
+        
+        .content { flex: 1; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        .text-display { background: white; width: 100%; max-width: 900px; padding: 20px; border-radius: 10px; font-size: 1.5rem; height: 120px; overflow-y: auto; border: 2px solid #ccc; line-height: 1.5; margin-bottom: 15px; user-select: none; }
+        .editor { width: 100%; max-width: 900px; background: #fff; border: 3px solid #2f3542; padding: 15px; font-size: 1.7rem; font-family: monospace; border-radius: 10px; outline: none; height: 80px; color: #333; }
+
+        .kb-area { position: relative; margin-top: auto; padding-bottom: 30px; display: flex; justify-content: center; }
+        .keyboard { background: #2f3542; padding: 10px; border-radius: 10px; box-shadow: 0 6px 0 #000; position: relative; }
+        .row { display: flex; gap: 5px; justify-content: center; margin-bottom: 5px; }
+        .key { width: 45px; height: 45px; background: white; border-radius: 5px; display: flex; justify-content: center; align-items: center; font-weight: bold; font-size: 0.85rem; box-shadow: 0 3px #999; }
+
+        /* 10 Finger Dots */
+        .finger-dot { position: absolute; width: 20px; height: 20px; border-radius: 50%; border: 2px solid white; display: none; z-index: 100; transition: all 0.15s ease; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+
+        .results { position: absolute; inset: 0; background: rgba(0,0,0,0.95); display: none; flex-direction: column; justify-content: center; align-items: center; color: white; z-index: 2000; text-align: center; }
+        .err-log { max-width: 70%; max-height: 300px; overflow-y: auto; color: #ff7675; margin-top: 15px; font-family: monospace; text-align: left; background: #111; padding: 15px; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="resScreen" class="results">
+    <h1>TRAINING BEENDET</h1>
+    <div style="font-size: 2.5rem; color: var(--accent);" id="resStats"></div>
+    <div class="err-log" id="errLog"></div>
+    <button onclick="location.reload()" style="margin-top:20px; padding:15px 40px; border-radius:30px; background:var(--accent); border:none; cursor:pointer; font-weight:bold; font-size: 1.2rem;">NEUSTART</button>
+</div>
+
+<div class="app">
+    <div class="header">
+        <div>
+            <button class="tab-btn active" id="btnTrain" onclick="app.setMode('training')">TRAINING</button>
+            <button class="tab-btn" id="btnLearn" onclick="app.setMode('lernen')">LERN-MODUS</button>
+        </div>
+        <div id="timer" style="font-size: 2rem; font-weight: bold; color: var(--accent);">00:00</div>
+    </div>
+
+    <div class="settings">
+        <span>Dauer: <input type="number" id="minInput" value="1" min="1" max="99"> Min.</span>
+        <span>Zeichen: <input type="number" id="cLimit" value="500" step="100" style="width:70px"></span>
+        <button onclick="app.start()" style="background:#2ed573; color:white; border:none; padding:8px 25px; border-radius:5px; font-weight:bold; cursor:pointer; font-size: 1rem;">START</button>
+    </div>
+
+    <div class="content">
+        <div class="text-display" id="target">Wähle einen Modus und stelle die Zeit ein...</div>
+        <div class="editor" id="input" contenteditable="false" spellcheck="false"></div>
+
+        <div class="kb-area">
+            <div id="dot-L5" class="finger-dot" style="background:var(--f1)"></div>
+            <div id="dot-L4" class="finger-dot" style="background:var(--f2)"></div>
+            <div id="dot-L3" class="finger-dot" style="background:var(--f3)"></div>
+            <div id="dot-L2" class="finger-dot" style="background:var(--f5)"></div>
+            <div id="dot-L1" class="finger-dot" style="background:#fff"></div>
+            <div id="dot-R1" class="finger-dot" style="background:#fff"></div>
+            <div id="dot-R2" class="finger-dot" style="background:var(--f5)"></div>
+            <div id="dot-R3" class="finger-dot" style="background:var(--f3)"></div>
+            <div id="dot-R4" class="finger-dot" style="background:var(--f2)"></div>
+            <div id="dot-R5" class="finger-dot" style="background:var(--f1)"></div>
+            
+            <div class="keyboard" id="kb"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+const app = {
+    mode: 'training', timer: null, startTime: null, curTarget: '',
+    words: ["Datenverarbeitung", "Infrastruktur", "Benutzererfahrung", "Programmiersprache", "Verschlüsselung", "Netzwerkprotokoll", "Sicherheitskopie", "Anwendungssoftware", "Betriebssystem", "Hardwarekomponente", "Schnittstellenbeschreibung", "Datenübertragungsrate", "Cloud-Computing", "Künstliche Intelligenz", "Maschinelles Lernen", "Algorithmus-Optimierung", "Softwareentwicklung", "Datenbankmanagement", "Cyber-Sicherheit", "Informationstechnologie"],
+    fMap: {
+        '1':'L5','Q':'L5','A':'L5','Y':'L5','2':'L4','W':'L4','S':'L4','X':'L4','3':'L3','E':'L3','D':'L3','C':'L3','4':'L2','R':'L2','F':'L2','V':'L2','5':'L2','T':'L2','G':'L2','B':'L2',
+        '6':'R2','Z':'R2','H':'R2','N':'R2','7':'R2','U':'R2','J':'R2','M':'R2','8':'R3','I':'R3','K':'R3',',':'R3','9':'R4','O':'R4','L':'R4','.':'R4','0':'R5','P':'R5','ß':'R5',' ':'R1'
+    },
+
+    init() {
+        const rows = [["1","2","3","4","5","6","7","8","9","0","ß"], ["Q","W","E","R","T","Z","U","I","O","P"], ["A","S","D","F","G","H","J","K","L"], ["Y","X","C","V","B","N","M",",","."]];
+        const kb = document.getElementById('kb');
+        rows.forEach(r => {
+            const d = document.createElement('div'); d.className = 'row';
+            r.forEach(k => d.innerHTML += `<div class="key" id="k-${k}">${k}</div>`);
+            kb.appendChild(d);
+        });
+        document.getElementById('input').addEventListener('input', () => this.check());
+    },
+
+    setMode(m) {
+        this.mode = m;
+        document.getElementById('btnTrain').className = 'tab-btn' + (m==='training'?' active':'');
+        document.getElementById('btnLearn').className = 'tab-btn' + (m==='lernen'?' active':'');
+        this.hideDots();
+        document.getElementById('target').innerText = (m==='lernen') ? "LERN-MODUS: Achte auf die farbigen Punkte." : "TRAINING: Keine Hilfe während des Tippens.";
+    },
+
+    hideDots() { document.querySelectorAll('.finger-dot').forEach(d => d.style.display = 'none'); },
+
+    start() {
+        let mins = parseInt(document.getElementById('minInput').value);
+        if(isNaN(mins) || mins < 1) mins = 1;
+        if(mins > 99) mins = 99;
+
+        const limit = document.getElementById('cLimit').value;
+        let txt = ""; while(txt.length < limit) txt += this.words[Math.floor(Math.random()*this.words.length)] + " ";
+        this.curTarget = txt.trim();
+        document.getElementById('target').innerText = this.curTarget;
+        
+        const ed = document.getElementById('input');
+        ed.innerText = ""; ed.contentEditable = "true"; ed.focus();
+        
+        this.hideDots();
+        if(this.mode === 'lernen') this.showNextFinger(this.curTarget[0].toUpperCase());
+
+        let timeLeft = mins * 60;
+        this.startTime = Date.now();
+        clearInterval(this.timer);
+        this.timer = setInterval(() => {
+            timeLeft--;
+            const m = Math.floor(timeLeft/60), s = timeLeft%60;
+            document.getElementById('timer').innerText = `${m<10?'0':''}${m}:${s<10?'0':''}${s}`;
+            if(timeLeft <= 0) this.finish();
+        }, 1000);
+    },
+
+    showNextFinger(char) {
+        this.hideDots();
+        const fKey = this.fMap[char] || 'R1';
+        const dot = document.getElementById('dot-' + fKey);
+        const keyEl = document.getElementById('k-' + char) || (char === ' ' ? {getBoundingClientRect: () => ({left: window.innerWidth/2, top: window.innerHeight - 150})} : null);
+        
+        if(dot && keyEl && keyEl.getBoundingClientRect) {
+            const r = keyEl.getBoundingClientRect();
+            const kb = document.getElementById('kb').getBoundingClientRect();
+            dot.style.display = 'block';
+            dot.style.left = (r.left - kb.left + 12) + "px";
+            dot.style.top = (r.top - kb.top + 12) + "px";
+        }
+    },
+
+    check() {
+        const input = document.getElementById('input').innerText;
+        if(this.mode === 'lernen' && input.length < this.curTarget.length) {
+            this.showNextFinger(this.curTarget[input.length].toUpperCase());
+        }
+        if(input.length >= this.curTarget.length) this.finish();
+    },
+
+    finish() {
+        clearInterval(this.timer);
+        const input = document.getElementById('input').innerText;
+        let errs = 0, log = "";
+        const maxLen = Math.max(input.length, this.curTarget.length);
+        
+        for(let i=0; i < input.length; i++) {
+            if(input[i] !== this.curTarget[i]) {
+                errs++;
+                log += `Fehler bei Zeichen ${i+1}: Erwartet [${this.curTarget[i]}], aber [${input[i]}] getippt.<br>`;
+            }
+        }
+        
+        const timeElapsed = (Date.now() - this.startTime) / 60000;
+        const wpm = Math.round((input.length / 5) / (timeElapsed || 0.01));
+        
+        document.getElementById('resStats').innerText = `${wpm} WPM | ${errs} Fehler`;
+        document.getElementById('errLog').innerHTML = log || "Großartig! Ein fehlerfreier Durchgang.";
+        document.getElementById('resScreen').style.display = 'flex';
+    }
+};
+app.init();
+</script>
+</body>
+</html>
